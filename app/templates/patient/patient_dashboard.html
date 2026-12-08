@@ -52,6 +52,7 @@
                 <div>
                     <div class="result-risk-label {{ tone }}-label">{{ risk | upper }}</div>
                     <div class="result-meta">Last screened: {{ result.latest_visit_date }} · {{ patient.patient_code }}</div>
+                    {% if result.risk_is_manual %}<div class="result-meta">Adjusted by your health worker after review.</div>{% endif %}
                 </div>
             </div>
             <div class="result-card-body">
@@ -129,7 +130,8 @@
                         <th>FBS</th>
                         <th>BMI</th>
                         <th>Waist</th>
-                        <th>Range</th>
+                        <th>FBS Range</th>
+                        <th>Risk</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -138,13 +140,20 @@
                     <tr>
                         <td>{{ v.date }}</td>
                         <td>{{ v.fbs_score if v.fbs_score is not none else "-" }} mg/dL{%- set t = v.trend.fbs_score if v.trend else none -%}{%- if t -%}<span class="trend-arrow trend-{{ t.dir }}" title="{{ 'Up' if t.dir == 'up' else 'Down' }} {{ t.diff }} mg/dL since {{ t.prev_date }} (was {{ t.prev }} mg/dL)">{% if t.dir == 'up' %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4"/><path d="M5 11l7-7 7 7"/></svg>{% else %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M5 13l7 7 7-7"/></svg>{% endif %}{{ t.diff }}</span>{%- endif -%}</td>
-                        <td>{{ v.obesity_class or "-" }}</td>
+                        <td>{{ v.bmi or "-" }}</td>
                         <td>{{ v.waist_cm or "-" }} cm</td>
                         <td>
                             {% if v.fbs_band == 'Normal' %}<span class="range-badge normal">Normal</span>
                             {% elif v.fbs_band == 'Pre-Diabetic' %}<span class="range-badge pre-diabetic">Pre-Diabetic</span>
                             {% elif v.fbs_band == 'Diabetic' %}<span class="range-badge diabetic">Diabetic</span>
                             {% else %}<span class="range-badge">Pending</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if v.risk_level == 'High Risk' %}<span class="range-badge diabetic">High</span>
+                            {% elif v.risk_level == 'Moderate Risk' %}<span class="range-badge pre-diabetic">Moderate</span>
+                            {% elif v.risk_level == 'Low Risk' %}<span class="range-badge normal">Low</span>
+                            {% else %}<span class="range-badge">Pending</span>{% endif %}
+                            {% if v.risk_is_manual %}<span class="result-meta">(adjusted)</span>{% endif %}
                         </td>
                         <td><a href="{{ url_for('patient.patient_health_results', visit=v.visit_id) }}" class="btn-view">View</a></td>
                     </tr>

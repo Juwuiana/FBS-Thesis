@@ -187,7 +187,8 @@ def list_visits_for_patient(patient_id: int) -> list[dict]:
     rows = conn.execute("""
         SELECT v.id AS visit_id, v.assessment_date AS date,
                ls.fbs_mg_dl AS fbs,
-               COALESCE(ls.final_risk_level, ls.preliminary_risk_level) AS risk
+               COALESCE(ls.final_risk_level, ls.preliminary_risk_level) AS risk,
+               (ls.final_risk_level IS NOT NULL) AS risk_is_manual
         FROM visits v
         LEFT JOIN lab_screenings ls ON ls.visit_id = v.id
         WHERE v.patient_id = ?

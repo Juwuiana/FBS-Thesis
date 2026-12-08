@@ -53,6 +53,7 @@
     <div class="rs-item">
         <span class="rs-value {{ {'Low Risk':'low','Moderate Risk':'moderate','High Risk':'high'}.get(latest.risk_level,'moderate') }}-text">{{ latest.risk_level }}</span>
         <span class="rs-label">Latest Risk Level</span>
+        {% if latest.risk_is_manual %}<span class="ve-note" style="display:block; margin:0.25rem 0 0;">Adjusted by your health worker after review.</span>{% endif %}
     </div>
     <div class="rs-divider"></div>
     <div class="rs-item">
@@ -696,6 +697,15 @@
                 </div>
             </details>
 
+            {% if v.patient_note %}
+            <details class="detail-section detail-collapse" open>
+                <summary><span class="ds-label">Notes from Your Health Worker</span></summary>
+                <div class="collapse-body">
+                    <p style="white-space:pre-line; overflow-wrap:anywhere;">{{ v.patient_note }}</p>
+                </div>
+            </details>
+            {% endif %}
+
             <details class="detail-section detail-collapse" open>
                 <summary><span class="ds-label">Follow-up &amp; Referral</span></summary>
                 <div class="collapse-body">
@@ -929,7 +939,6 @@
 </script>
 <script>
 (function () {
-    // Email: optional, but if filled it must look like name@domain.tld.
     var RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     var MSG = 'Enter a valid email address (e.g. name@example.com).';
     function setError(input, on) {

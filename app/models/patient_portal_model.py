@@ -85,6 +85,7 @@ def get_patient_dashboard_data(patient_id: int) -> dict:
     return {
         "has_data": True,
         "risk_level": risk_level,
+        "risk_is_manual": bool(latest["risk_is_manual"]),
         "fbs_score": latest["fbs"],
         "fbs_band": classify_fbs_band(latest["fbs"]),
         "total_screenings": len(visits),
@@ -125,6 +126,7 @@ def get_full_screening_history(patient_id: int, sex: str | None = None) -> list[
             "fbs_band": classify_fbs_band(fbs) if fbs is not None else None,
             "range_marker_pct": max(2, min(100, round((fbs - 70) / (180 - 70) * 100, 1))) if fbs else None,
             "risk_level": _RISK_LABEL_MAP.get(v["risk"], "Pending"),
+            "risk_is_manual": bool(v["risk_is_manual"]),
             "bmi": visit_detail.get("bmi"),
             "obesity_class": visit_detail.get("obesity_class"),
             "waist_cm": visit_detail.get("waist_cm"),
@@ -152,6 +154,7 @@ def get_full_screening_history(patient_id: int, sex: str | None = None) -> list[
             "cvd_responses": cvd,
             "follow_up_date": screening.get("follow_up_date") if screening else None,
             "referred_to": screening.get("referred_to") if screening else None,
+            "patient_note": screening.get("patient_note") if screening else None,
             "referral_action": screening.get("referral_action") if screening else None,
         }
         entry["reasons"] = explain_result(entry, sex)
