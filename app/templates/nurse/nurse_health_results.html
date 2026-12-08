@@ -247,7 +247,7 @@
                             <td>{{ f.barangay or '—' }}</td>
                             <td>{{ f.assessment_date or '—' }}</td>
                             <td>{{ f.fbs_mg_dl if f.fbs_mg_dl is not none else '—' }}</td>
-                            <td>{% if f.risk %}<span class="risk-badge {{ 'badge-danger' if f.risk == 'High' else ('badge-warning' if f.risk == 'Moderate' else 'badge-success') }}">{{ f.risk }}</span>{% else %}—{% endif %}</td>
+                            <td>{% if f.risk %}<span class="risk-badge {{ 'badge-danger' if f.risk == 'High' else ('badge-warning' if f.risk == 'Moderate' else 'badge-success') }}">{{ f.risk }}</span>{% if f.risk_is_manual %}<span class="manual-badge">Manual</span>{% endif %}{% else %}—{% endif %}</td>
                             <td>{% for t in f.flags %}<span class="hr-pill overdue">{{ t }}</span> {% endfor %}</td>
                         </tr>
                     {% endfor %}

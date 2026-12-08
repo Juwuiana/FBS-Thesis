@@ -570,6 +570,7 @@ def get_recent_registries(limit: int = 5) -> list[dict]:
     rows = conn.execute(f"""
         SELECT p.patient_code, p.first_name, p.last_name, p.birthdate, p.sex,
                ls.fbs_mg_dl, COALESCE(ls.final_risk_level, ls.preliminary_risk_level, ls.model_predicted_risk_level) AS risk,
+               (ls.final_risk_level IS NOT NULL) AS risk_is_manual,
                v.assessment_date
         {_base_query()} AND p.anonymized_at IS NULL
         ORDER BY v.id DESC
@@ -649,7 +650,8 @@ def get_followup_worklist(limit: int = 100) -> list[dict]:
     rows = conn.execute(f"""
         SELECT p.patient_code, p.first_name, p.last_name, p.birthdate, p.sex,
                b.name AS barangay, v.assessment_date, ls.fbs_mg_dl,
-               {_RISK} AS risk, ls.referral_action, ls.referred_to, ls.follow_up_date
+               {_RISK} AS risk, (ls.final_risk_level IS NOT NULL) AS risk_is_manual,
+               ls.referral_action, ls.referred_to, ls.follow_up_date
         {_base_query()} AND p.anonymized_at IS NULL AND {_RISK} IN ('Moderate','High')
     """).fetchall()
     conn.close()

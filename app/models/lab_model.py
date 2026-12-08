@@ -53,7 +53,7 @@ def create_lab_screening(visit_id: int, data: dict, staff_id: int | None = None)
             visit_id, data["fbs_mg_dl"], data.get("test_method", "Capillary (Fingerprick)"),
             data.get("glucometer_id"), data["test_datetime"],
             prelim["level"], prelim["score"],
-            final_risk_level, staff_id,
+            final_risk_level, (staff_id if final_risk_level else None),
             int(bool(data.get("fasted_ge_8h"))), int(bool(data.get("identity_verified"))),
             int(bool(data.get("glucometer_calibrated"))), int(bool(data.get("capillary_sample_taken"))),
             int(bool(data.get("consent_signed"))), int(bool(data.get("result_recorded_within_5min"))),

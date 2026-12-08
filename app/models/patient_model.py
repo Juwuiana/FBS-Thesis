@@ -359,6 +359,8 @@ def _patient_listing_filters(barangay=None, risk=None, date=None, q=None, status
         )
     elif status == "awaiting_lab":
         conditions.append("v.id IS NOT NULL AND ls.fbs_mg_dl IS NULL AND " + _INTAKE_COMPLETE_SQL)
+    elif status == "manual_override":
+        conditions.append("ls.final_risk_level IS NOT NULL")
     elif status == "needs_review":
 
         conditions.append("""
@@ -438,7 +440,8 @@ def list_patients_with_latest_screening(barangay=None, risk=None, date=None, ent
                ls.fbs_mg_dl AS fbs,
                CASE WHEN v.id IS NOT NULL AND ls.fbs_mg_dl IS NULL AND {_INTAKE_COMPLETE_SQL}
                     THEN 1 ELSE 0 END AS awaiting_lab,
-               COALESCE(ls.final_risk_level, ls.preliminary_risk_level, ls.model_predicted_risk_level) AS risk
+               COALESCE(ls.final_risk_level, ls.preliminary_risk_level, ls.model_predicted_risk_level) AS risk,
+               (ls.final_risk_level IS NOT NULL) AS risk_is_manual
         {_PATIENT_LISTING_JOINS}
     """
 
@@ -895,7 +898,7 @@ def export_patients_csv_for_ids(ids) -> str:
                ls.fbs_mg_dl,
                COALESCE(ls.final_risk_level, ls.preliminary_risk_level, ls.model_predicted_risk_level) AS risk,
                CASE
-                   WHEN ls.final_risk_level IS NOT NULL THEN 'Confirmed'
+                   WHEN ls.final_risk_level IS NOT NULL THEN 'Manual'
                    WHEN ls.preliminary_risk_level IS NOT NULL THEN 'Preliminary'
                    WHEN ls.model_predicted_risk_level IS NOT NULL THEN 'Model-predicted'
                    ELSE 'Pending'
@@ -1012,7 +1015,7 @@ def list_screenings_missing_risk_prediction(barangay=None, date=None) -> list[di
     return [dict(r) for r in rows]
 
 
-def export_patients_csv(barangay=None, risk=None, date=None, all_visits=False) -> str:
+def export_patients_csv(barangay=None, risk=None, date=None, all_visits=False, manual_only=False) -> str:
     """
     Full clinical export for SRCHO -- includes demographics, vitals,
     PMH/family history/diet/immunization/dm_symptom flags, CVD questionnaire,
@@ -1031,6 +1034,8 @@ def export_patients_csv(barangay=None, risk=None, date=None, all_visits=False) -
     if date:
         conditions.append("DATE(v.assessment_date) = ?")
         params.append(date)
+    if manual_only:
+        conditions.append("ls.final_risk_level IS NOT NULL")
 
     visit_join = (
         "LEFT JOIN visits v ON v.patient_id = p.id"
@@ -1053,7 +1058,7 @@ def export_patients_csv(barangay=None, risk=None, date=None, all_visits=False) -
                ls.fbs_mg_dl,
                COALESCE(ls.final_risk_level, ls.preliminary_risk_level, ls.model_predicted_risk_level) AS risk,
                CASE
-                   WHEN ls.final_risk_level IS NOT NULL THEN 'Confirmed'
+                   WHEN ls.final_risk_level IS NOT NULL THEN 'Manual'
                    WHEN ls.preliminary_risk_level IS NOT NULL THEN 'Preliminary'
                    WHEN ls.model_predicted_risk_level IS NOT NULL THEN 'Model-predicted'
                    ELSE 'Pending'
@@ -1182,7 +1187,7 @@ def export_single_patient_csv(patient_code: str, all_visits: bool = True) -> str
                ls.fbs_mg_dl,
                COALESCE(ls.final_risk_level, ls.preliminary_risk_level, ls.model_predicted_risk_level) AS risk,
                CASE
-                   WHEN ls.final_risk_level IS NOT NULL THEN 'Confirmed'
+                   WHEN ls.final_risk_level IS NOT NULL THEN 'Manual'
                    WHEN ls.preliminary_risk_level IS NOT NULL THEN 'Preliminary'
                    WHEN ls.model_predicted_risk_level IS NOT NULL THEN 'Model-predicted'
                    ELSE 'Pending'

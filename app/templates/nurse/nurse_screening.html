@@ -174,12 +174,18 @@
                     <div class="card-header section-toggle">Risk Prediction Result<span class="section-toggle-icon">&#9660;</span></div>
                     <div class="card-body collapsible" style="overflow:visible;">
                         <div class="result-circle-wrapper">
-                            <div class="result-circle" id="resultCircle">
+                            <div class="result-circle" id="resultCircle" data-base-level="{{ existing_screening.preliminary_risk_level if existing_screening else '' }}">
                                 <span id="resultCircleLabel" style="font-size:0.8rem; color:var(--text-secondary);">
-                                    {{ existing_screening.preliminary_risk_level if existing_screening else "—" }}
+                                    {{ ((existing_screening.final_risk_level or existing_screening.preliminary_risk_level) if existing_screening else "—") }}
                                 </span>
                                 <span id="resultCircleText">RISK</span>
                             </div>
+                        </div>
+                        <div id="manualNote" class="manual-note" {% if not (existing_screening and existing_screening.final_risk_level) %}hidden{% endif %}>
+                            <span class="manual-badge">Manual</span>
+                            Model result (kept on record):
+                            {% set _lvl = {'Normal':'Low','Pre-Diabetic':'Moderate','Diabetic':'High'} %}
+                            <strong id="modelResultText">{% if existing_screening %}{{ _lvl.get(existing_screening.model_predicted_risk_level, existing_screening.model_predicted_risk_level) or existing_screening.preliminary_risk_level or "—" }}{% else %}—{% endif %}</strong>
                         </div>
 
                         <div style="margin-bottom: 1.5rem;">
@@ -278,7 +284,6 @@
         {% else %}
             <span style="color:var(--text-muted); font-size:0.85rem; padding:0.6rem 1rem;">Read-only — this is a past record</span>
         {% endif %}
-        {% if is_latest %}<button type="button" class="scr-reset-link" id="resetAfterSave">Reset "after saving" choice</button>{% endif %}
     </div>
     </form>
 
@@ -411,11 +416,6 @@
         }).then(function () { setBusy(false); });
     });
 
-    // Let the nurse undo "don't ask again"
-    var reset = document.getElementById('resetAfterSave');
-    if (reset) reset.addEventListener('click', function () {
-        setPref(null); toast('You will be asked again after saving.', 'success');
-    });
 })();
 </script>
 <script>
@@ -532,9 +532,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const result = classifyFbs(fbsValue);
+        calculatedLevel = result.level;
+        if (modelResultText) modelResultText.textContent = result.level.charAt(0) + result.level.slice(1).toLowerCase();
 
         resultCircleLabel.textContent = result.level;
         resultCircle.style.borderColor = result.color;
+        resultCircle.style.color = result.color;
         scoreText.textContent = `${result.score} / 100`;
         scoreText.style.color = result.color;
         scoreBar.style.width = result.score + '%';
@@ -555,8 +558,32 @@ document.addEventListener('DOMContentLoaded', () => {
         overridePanel.hidden = !open;
         overrideToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    const manualNote = document.getElementById('manualNote');
+    const modelResultText = document.getElementById('modelResultText');
+    // Remember the model's own result so clearing an override can restore it.
+    const modelLevelAtLoad = (modelResultText && modelResultText.textContent.trim()) || '';
+    const baseLevelAtLoad = (resultCircle.dataset.baseLevel || '').trim();
+    let calculatedLevel = null;   // set by "Calculate Risk" below
+    const LEVEL_COLORS = {
+        LOW: 'var(--green-accent, #16a34a)',
+        MODERATE: 'var(--warning, #d97706)',
+        HIGH: 'var(--danger, #dc2626)'
+    };
+    function paintCircle(level) {
+        const c = LEVEL_COLORS[(level || '').toUpperCase()];
+        if (!c) return;
+        resultCircle.style.borderColor = c;
+        resultCircle.style.color = c;
+    }
     function refreshOverrideLabel() {
-        overrideToggleValue.textContent = finalRiskLevelInput.value ? ' — ' + finalRiskLevelInput.value : '';
+        const v = finalRiskLevelInput.value;
+        overrideToggleValue.textContent = v ? '\u00A0\u2014\u00A0' + v : '';
+        // Circle shows the manual level (labelled, coloured by that level) while an
+        // override is active; otherwise it goes back to the FBS-based result.
+        const shown = v || calculatedLevel || baseLevelAtLoad || '';
+        resultCircleLabel.textContent = (shown || '\u2014').toUpperCase();
+        paintCircle(shown);
+        if (manualNote) manualNote.hidden = !v;
     }
     overrideToggleBtn.addEventListener('click', () => setOverridePanel(overridePanel.hidden));
     setOverridePanel(!overridePanel.hidden);   // a saved override starts expanded
@@ -600,14 +627,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.style.background = 'var(--danger-light, #fee2e2)';
             }
         });
-        // Reopening a screening that already has a saved override should show
-        // which level is active, not just carry it silently in the hidden
-        // input -- otherwise it looks like nothing is selected until you
-        // click something.
         if (finalRiskLevelInput.value && btn.dataset.level === finalRiskLevelInput.value) {
             btn.click();
         }
     });
+    refreshOverrideLabel();   
 });
 </script>
 {% endblock %}

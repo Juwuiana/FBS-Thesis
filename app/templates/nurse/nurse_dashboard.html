@@ -186,11 +186,11 @@
                         </td>
                         <td>
                             {% if r.risk == 'High' %}
-                                <span class="risk-badge badge-danger has-tip" tabindex="0" data-tip="High: FBS 126 or higher. Refer to a physician.">High</span>
+                                <span class="risk-badge badge-danger has-tip" tabindex="0" data-tip="High: FBS 126 or higher. Refer to a physician.">High</span>{% if r.risk_is_manual %}<span class="manual-badge">Manual</span>{% endif %}
                             {% elif r.risk == 'Moderate' %}
-                                <span class="risk-badge badge-warning has-tip" tabindex="0" data-tip="Moderate: FBS 100 to 125. Lifestyle advice and a re-check.">Moderate</span>
+                                <span class="risk-badge badge-warning has-tip" tabindex="0" data-tip="Moderate: FBS 100 to 125. Lifestyle advice and a re-check.">Moderate</span>{% if r.risk_is_manual %}<span class="manual-badge">Manual</span>{% endif %}
                             {% elif r.risk == 'Low' %}
-                                <span class="risk-badge badge-success has-tip" tabindex="0" data-tip="Low: FBS below 100. Routine re-screening.">Low</span>
+                                <span class="risk-badge badge-success has-tip" tabindex="0" data-tip="Low: FBS below 100. Routine re-screening.">Low</span>{% if r.risk_is_manual %}<span class="manual-badge">Manual</span>{% endif %}
                             {% else %}
                                 <span style="color:var(--text-muted);">Pending</span>
                             {% endif %}

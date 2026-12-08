@@ -134,6 +134,7 @@
                     <input type="hidden" name="risk" value="{{ request.args.get('risk', '') }}">
                     <input type="hidden" name="date" value="{{ request.args.get('date', '') }}">
                     <input type="hidden" name="q" value="{{ request.args.get('q', '') }}">
+                    <input type="hidden" name="status" value="{{ request.args.get('status', '') }}">
                     <div class="field-group">
                         <label class="field-label">Export Format</label>
                         <select class="field-input" name="export_format">
@@ -207,6 +208,7 @@
                         <option value="account_help" {% if request.args.get('status') == 'account_help' %}selected{% endif %}>Account Action Required</option>
                         <option value="awaiting_lab" {% if request.args.get('status') == 'awaiting_lab' %}selected{% endif %}>Awaiting Lab Result</option>
                         <option value="draft" {% if request.args.get('status') == 'draft' %}selected{% endif %}>Draft (Intake Only)</option>
+                        <option value="manual_override" {% if request.args.get('status') == 'manual_override' %}selected{% endif %}>Manual Override</option>
                     </select>
                 </div>
                 <div class="filter-actions">
@@ -287,11 +289,11 @@
                         <td>{{ (p.fbs ~ " mg/dL") if p.fbs else "—" }}</td>
                         <td>
                             {% if p.risk == "High" %}
-                                <span class="risk-badge badge-danger">High</span>
+                                <span class="risk-badge badge-danger">High</span>{% if p.risk_is_manual %}<span class="manual-badge" title="Manually overridden by a nurse">Manual</span>{% endif %}
                             {% elif p.risk == "Moderate" %}
-                                <span class="risk-badge badge-warning">Moderate</span>
+                                <span class="risk-badge badge-warning">Moderate</span>{% if p.risk_is_manual %}<span class="manual-badge" title="Manually overridden by a nurse">Manual</span>{% endif %}
                             {% elif p.risk == "Low" %}
-                                <span class="risk-badge badge-success">Low</span>
+                                <span class="risk-badge badge-success">Low</span>{% if p.risk_is_manual %}<span class="manual-badge" title="Manually overridden by a nurse">Manual</span>{% endif %}
                             {% else %}
                                 <span style="color:var(--text-muted);">Pending</span>
                             {% endif %}

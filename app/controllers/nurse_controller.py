@@ -117,6 +117,24 @@ def _audit_event(action, severity="Info"):
     )
 
 
+def _audit_risk_override(patient_id, visit_id, model_level, model_confidence, previous_final, new_final):
+    """Audit trail for manual risk overrides. Logs only when something changed:
+    override set, changed, or removed. The model's original result is included
+    in the entry so the log alone shows what the nurse replaced."""
+    if new_final == previous_final:
+        return
+    conf = f"{model_confidence:.0%}" if isinstance(model_confidence, (int, float)) and model_confidence <= 1 else model_confidence
+    where = f"{patient_id} (visit: {visit_id})"
+    model_txt = f"model result: {model_level}" + (f" ({conf})" if conf not in (None, "") else "")
+    if new_final and previous_final:
+        _audit_event(f"Manual risk override changed: {where} | {previous_final} -> {new_final} | {model_txt} (kept)", "Warning")
+    elif new_final:
+        note = " (same as model)" if new_final == model_level else ""
+        _audit_event(f"Risk result manually overridden: {where} | manual: {new_final}{note} | {model_txt} (kept)", "Warning")
+    else:
+        _audit_event(f"Manual risk override removed: {where} | was {previous_final} | now using {model_txt}", "Info")
+
+
 def _resolve_barangay(patient_data):
     """
     Pop the region/city/barangay fields nurse_intake.js sends and resolve
@@ -381,7 +399,16 @@ def nurse_screening_submit(patient_id, visit_id):
         "referred_to": referred_to or None,
     }
 
-    lab_screening_id = lab_model.create_lab_screening(visit_id, data)
+    # Manual override: validate server-side (never trust the hidden input) and
+    # remember what was there before, so the audit entry can say what changed.
+    final_level = (data.get("final_risk_level") or "").strip().title() or None
+    if final_level not in (None, "Low", "Moderate", "High"):
+        final_level = None
+    data["final_risk_level"] = final_level
+    previous_screening = lab_model.get_lab_screening_for_visit(visit_id)
+    previous_final = (previous_screening or {}).get("final_risk_level") or None
+
+    lab_screening_id = lab_model.create_lab_screening(visit_id, data, staff_id=session.get("user_id"))
 
     visit = visit_model.get_visit_by_id(visit_id)
     features = {
@@ -414,10 +441,21 @@ def nurse_screening_submit(patient_id, visit_id):
         flash(f"Screening saved, but no risk prediction was made: {exc}. "
               "Please correct the patient or visit data.", "error")
         return redirect(url_for('nurse.nurse_data_management', just_saved=1))
+    # The model's own result is always written to model_predicted_risk_level
+    # and is never touched by an override -- final_risk_level is a separate
+    # column, so the original prediction stays on record either way.
     lab_model.set_model_prediction(
         visit_id,
         prediction["model_predicted_risk_level"],
         prediction["model_confidence"],
+    )
+
+    _audit_risk_override(
+        patient_id, visit_id,
+        model_level=prediction["model_predicted_risk_level"],
+        model_confidence=prediction["model_confidence"],
+        previous_final=previous_final,
+        new_final=final_level,
     )
 
     # A screening being completed is what actually finalizes a visit --
@@ -1020,6 +1058,7 @@ def nurse_data_management_export():
     risk = request.form.get('risk') or request.args.get('risk') or None
     date = request.form.get('date') or request.args.get('date') or None
     all_visits = request.form.get('all_visits') == 'true'
+    manual_only = (request.form.get('status') or request.args.get('status')) == 'manual_override'
     pending = patient_model.list_screenings_missing_risk_prediction(barangay=barangay, date=date)
     for item in pending:
         prediction = metrics_controller.run_measured_prediction(
@@ -1037,7 +1076,8 @@ def nurse_data_management_export():
     if pending:
         _audit_event(f"Auto-predicted risk for {len(pending)} screening(s) prior to export", "Info")
 
-    csv_content = patient_model.export_patients_csv(barangay=barangay, risk=risk, date=date, all_visits=all_visits)
+    csv_content = patient_model.export_patients_csv(barangay=barangay, risk=risk, date=date, all_visits=all_visits,
+                                                    manual_only=manual_only)
     _audit_event("Exported CSV: patient data", "Warning")
 
     filename = f"srcho_fbs_export_{date_cls.today().isoformat()}.csv"

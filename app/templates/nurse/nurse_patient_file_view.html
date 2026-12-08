@@ -68,6 +68,7 @@
                 {% if latest_visit %}
                     • FBS: {{ (existing_screening.fbs_mg_dl ~ " mg/dL") if existing_screening else "—" }} •
                     Risk: {{ (existing_screening.final_risk_level or existing_screening.preliminary_risk_level) if existing_screening else "—" }}
+                    {% if existing_screening and existing_screening.final_risk_level %}<span class="manual-badge" title="Set by a nurse. Model result kept on record: {{ existing_screening.model_predicted_risk_level or existing_screening.preliminary_risk_level or '—' }}">Manual</span>{% endif %}
                 {% endif %}
             </p>
             <p style="font-size: 0.75rem; color: rgba(255,255,255,0.5); margin-top: 0.25rem;">
