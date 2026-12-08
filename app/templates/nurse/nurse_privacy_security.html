@@ -228,9 +228,32 @@
     .audit-filters .af-actions { display: flex; gap: 0.5rem; align-items: center; }
     .audit-filters .btn-save, .audit-filters .btn-action-outline { padding: 0.6rem 1rem; }
     @media (max-width: 1100px) {
-        .audit-filters { grid-template-columns: repeat(2, 1fr); }
+        .audit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .audit-filters .af-search, .audit-filters .af-actions { grid-column: 1 / -1; }
     }
+
+    /* Phone fixes: 1fr columns grow to the date input's intrinsic width and
+       push "From" off the card; every control must be allowed to shrink. */
+    .audit-filters > * { min-width: 0; }
+    .audit-filters .form-input {
+        display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+        height: 44px; font-size: 16px; line-height: 1.2;
+        -webkit-appearance: none; appearance: none; background-color: #fff;
+    }
+    .audit-filters input[type="date"].form-input {
+        display: flex; align-items: center; padding-top: 0; padding-bottom: 0; text-align: left;
+    }
+    .audit-filters input[type="date"]::-webkit-date-and-time-value { margin: 0; min-height: 1.2em; text-align: left; }
+    .audit-filters select.form-input {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 8 10 13 15 8'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 13px;
+        padding-right: 2.25rem;
+    }
+    .audit-filters .form-group, .audit-filters .af-field { min-width: 0; }
+    @media (max-width: 480px) {
+        .audit-filters { grid-template-columns: minmax(0, 1fr); }
+    }
+    .audit-filters .af-actions .btn-save, .audit-filters .af-actions .btn-action-outline { min-height: 44px; }
 
     .sev-pill { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 20px; font-size: 0.68rem; font-weight: 600; vertical-align: middle; background: #eef2ee; color: #3f5a3f; }
     .sev-success  { background: #dcfce7; color: #166534; }
@@ -277,7 +300,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Type / per-page dropdowns apply as soon as they change; search and dates use the Apply button.
     const auditForm = document.getElementById('auditFilterForm');
     if (auditForm) {
         ['afSeverity', 'afPer'].forEach(id => {

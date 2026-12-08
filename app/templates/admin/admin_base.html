@@ -89,6 +89,8 @@
     </div>
   </nav>
 
+  <button type="button" id="backToTop" class="back-to-top" aria-label="Back to top" title="Back to top">&uarr;</button>
+
   <div class="main-wrapper">
     <header class="topbar">
       <div class="topbar-title">
@@ -159,7 +161,6 @@
       })();
       </script>
   <script>
-    // Click a flash/welcome banner to dismiss it (it still auto-dismisses after a while).
     document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('.app-flash').forEach(function (f) {
         f.style.cursor = 'pointer';
@@ -171,6 +172,16 @@
       var f = e.target.closest('.app-flash');
       if (f) f.remove();
     });
+  </script>
+  <script>
+    (function () {
+      var btn = document.getElementById('backToTop');
+      if (!btn) return;
+      function toggle() { btn.classList.toggle('show', (window.scrollY || document.documentElement.scrollTop) > 300); }
+      window.addEventListener('scroll', toggle, { passive: true });
+      btn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      toggle();
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>

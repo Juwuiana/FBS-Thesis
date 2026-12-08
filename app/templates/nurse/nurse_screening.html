@@ -274,16 +274,150 @@
         </div>
 
         {% if is_latest %}
-            <button type="submit" class="btn btn-primary">✓ Save & Submit Screening</button>
+            <button type="submit" class="btn btn-primary" id="saveSubmitBtn">✓ Save & Submit Screening</button>
         {% else %}
             <span style="color:var(--text-muted); font-size:0.85rem; padding:0.6rem 1rem;">Read-only — this is a past record</span>
         {% endif %}
+        {% if is_latest %}<button type="button" class="scr-reset-link" id="resetAfterSave">Reset "after saving" choice</button>{% endif %}
     </div>
     </form>
+
+    <div class="scr-toast" id="scrToast" role="status" aria-live="polite" hidden></div>
+
+    <div class="scr-modal-overlay" id="afterSaveModal" hidden>
+        <div class="scr-modal" role="dialog" aria-modal="true" aria-labelledby="afterSaveTitle">
+            <div class="scr-modal-icon">✓</div>
+            <h3 id="afterSaveTitle">Screening saved</h3>
+            <p>What would you like to do next?</p>
+            <div class="scr-modal-actions">
+                <button type="button" class="btn btn-primary" data-after="dm">Go to Data Management</button>
+                <button type="button" class="btn btn-secondary" data-after="intake">Add New Patient</button>
+            </div>
+            <label class="scr-remember">
+                <input type="checkbox" id="afterSaveRemember">
+                <span>Remember my choice and don't ask again</span>
+            </label>
+            <button type="button" class="scr-stay" id="afterSaveStay">Stay on this page</button>
+        </div>
+    </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/nurse_dialog.js') }}"></script>
+<script>
+(function () {
+    var form = document.querySelector('.screening-layout');
+    form = form && form.closest('form');
+    if (!form) return;
+
+    var btn      = document.getElementById('saveSubmitBtn');
+    var toastEl  = document.getElementById('scrToast');
+    var modal    = document.getElementById('afterSaveModal');
+    var remember = document.getElementById('afterSaveRemember');
+    var PREF     = 'nurseAfterScreening';            // 'dm' | 'intake' | (unset = ask)
+    var URLS     = { dm: {{ url_for('nurse.nurse_data_management') | tojson }},
+                     intake: {{ url_for('nurse.nurse_intake') | tojson }} };
+    var toastTimer;
+
+    function toast(msg, kind) {
+        toastEl.textContent = msg;
+        toastEl.className = 'scr-toast scr-toast-' + (kind || 'info');
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.hidden = true; }, 5000);
+    }
+    function getPref() { try { return localStorage.getItem(PREF); } catch (e) { return null; } }
+    function setPref(v) { try { v ? localStorage.setItem(PREF, v) : localStorage.removeItem(PREF); } catch (e) {} }
+    function setBusy(on) {
+        if (!btn) return;
+        btn.disabled = on;
+        btn.textContent = on ? 'Saving…' : '✓ Save & Submit Screening';
+    }
+    function go(where) { window.location.href = URLS[where]; }
+
+    function afterSaved(warning) {
+        var pref = getPref();
+        if (pref && URLS[pref]) {
+            toast(warning || 'Screening saved.', warning ? 'error' : 'success');
+            setTimeout(function () { go(pref); }, warning ? 3500 : 600);
+            return;
+        }
+        if (warning) toast(warning, 'error');
+        remember.checked = false;
+        modal.hidden = false;
+    }
+
+    modal.addEventListener('click', function (e) {
+        var choice = e.target.closest('[data-after]');
+        if (choice) {
+            var where = choice.getAttribute('data-after');
+            if (remember.checked) setPref(where);
+            go(where);
+        } else if (e.target.id === 'afterSaveStay' || e.target === modal) {
+            window.location.reload();               // show the saved record
+        }
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        if (!form.checkValidity()) {
+            // Find the first bad field, open its (possibly collapsed) section,
+            // scroll to it and name it -- iOS can't show the browser bubble
+            // for a field inside a hidden section, which looked like "nothing happened".
+            var bad = form.querySelector(':invalid');
+            if (bad) {
+                var card = bad.closest('.form-card');
+                var head = card && card.querySelector('.card-header.section-toggle');
+                if (head) {
+                    head.classList.remove('collapsed');
+                    if (head.nextElementSibling) head.nextElementSibling.classList.remove('collapsed');
+                }
+                var group = bad.closest('.field-group');
+                var lab = group && group.querySelector('.field-label');
+                var name = lab ? lab.textContent.replace('*', '').replace(/\s+/g, ' ').trim() : '';
+                setTimeout(function () {
+                    bad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    try { bad.focus({ preventScroll: true }); } catch (x) {}
+                    if (bad.reportValidity) bad.reportValidity();
+                }, 150);
+                toast(name ? 'Please complete: ' + name.split('Patient must')[0].trim() : 'Please complete the required fields.', 'error');
+            }
+            return;
+        }
+
+        setBusy(true);
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            credentials: 'same-origin',
+            redirect: 'follow',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (res) {
+            var movedAway = res.redirected && new URL(res.url).pathname !== window.location.pathname;
+            return res.text().then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var err = doc.querySelector('.app-flash-error');
+                var ok  = doc.querySelector('.app-flash-success');
+                if (!res.ok) throw new Error('The server returned an error (' + res.status + ').');
+                // Saved, but the server added a warning (e.g. no risk prediction could be made)
+                if (movedAway && err) return afterSaved(err.textContent.trim());
+                if (err) throw new Error(err.textContent.trim());
+                if (movedAway || ok) return afterSaved();
+                throw new Error('Could not confirm the screening was saved. Please check the patient record.');
+            });
+        }).catch(function (err) {
+            toast(err.message || 'Could not save the screening. Check your connection and try again.', 'error');
+        }).then(function () { setBusy(false); });
+    });
+
+    // Let the nurse undo "don't ask again"
+    var reset = document.getElementById('resetAfterSave');
+    if (reset) reset.addEventListener('click', function () {
+        setPref(null); toast('You will be asked again after saving.', 'success');
+    });
+})();
+</script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     // --- Dropdown sections: each header toggles only itself ---------------
